@@ -1,0 +1,425 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}  % Latin Modern by default
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+
+\captionsetup{labelsep=colon}
+\renewcommand{\lstlistingname}{Listing}
+
+\definecolor{codebg}{gray}{0.96}
+\definecolor{codeframe}{gray}{0.85}
+\definecolor{codecomment}{rgb}{0.0,0.55,0.0}
+\definecolor{codenumber}{gray}{0.5}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue},
+  commentstyle=\color{codecomment},
+  stringstyle=\color{black},
+  numbers=left,
+  numberstyle=\tiny\color{codenumber},
+  numbersep=6pt,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framerule=0.4pt,
+  showstringspaces=false,
+  breaklines=true,
+  tabsize=4,
+  columns=fullflexible,
+  keepspaces=true,
+  captionpos=b,
+  xleftmargin=1.5em,
+  framexleftmargin=1.5em
+}
+
+\newcommand{\bits}[1]{\texttt{#1}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title page
+\begin{titlepage}
+  \centering
+  \vspace*{0.5cm}
+  {\bfseries Ministerul Educaţiei şi Cercetării al Republicii Moldova\par}
+  \vspace{0.25cm}
+  {\bfseries Universitatea Tehnică a Moldovei\par}
+  \vspace{0.25cm}
+  {\bfseries Facultatea Calculatoare, Informatică şi Microelectronică\par}
+
+  \vspace{4cm}
+  {\LARGE Laboratory work 4:\par}
+  \vspace{0.3cm}
+  {\Large\bfseries Block Ciphers. The DES Algorithm\par}
+  \vspace{0.2cm}
+  {\large\bfseries (Task 2.5: the 16 Round Keys $K_i$)\par}
+
+  \vspace{3cm}
+  \hspace{4cm}
+  \begin{minipage}{0.5\textwidth}
+    \textbf{Elaborated:}\\
+    st. gr. FAF-243 Morari Veaceslav
+
+    \vspace{0.5cm}
+    \textbf{Verified:}\\
+    asist. univ. Zaica Maia
+  \end{minipage}
+
+  \vfill
+  {\large Chişinău -- 2026\par}
+\end{titlepage}
+
+% ------------------------------------------------------------------ contents
+\tableofcontents
+\newpage
+
+% ------------------------------------------------------------------ 1
+\section{ALGORITHM ANALYSIS}
+
+\subsection{Objective}
+
+Study the structure of block ciphers and of the Data Encryption Standard (DES), and
+implement one element of the algorithm: the key schedule that produces the 16 round keys.
+
+\subsection{Tasks}
+
+The task is chosen by the number $n$ of the student in the group list with the formula
+$\text{nr\_task} = n \bmod 11$. For $n = 16$ this gives $16 \bmod 11 = 5$, so the task is
+\textbf{2.5}: \textit{given $K^+$ in the DES algorithm, determine all 16 round keys $K_i$}.
+The program must display the tables used and all intermediate steps, and the input data
+must be either entered by the user or generated randomly.
+
+\subsection{Theoretical Notes}
+
+\textbf{Block ciphers.} A block cipher encrypts the message in blocks of a fixed length.
+Each block is transformed by several rounds; every round uses its own \textit{round key},
+derived from the main key. DES works on 64-bit blocks with a 64-bit key, of which only 56
+bits are used.
+
+\textbf{The DES algorithm} (FIPS 46-3) consists of the following steps:
+\begin{enumerate}
+  \item The 64-bit block is rearranged by the initial permutation $IP$ and split into two
+        halves $L_0$ and $R_0$ of 32 bits.
+  \item 16 rounds of a \textit{Feistel network} are applied:
+        \[
+          L_i = R_{i-1}, \qquad R_i = L_{i-1} \oplus f(R_{i-1}, K_i), \qquad i = 1, \ldots, 16.
+        \]
+  \item The function $f$ expands $R_{i-1}$ from 32 to 48 bits with the table $E$, adds
+        the round key, $E(R_{i-1}) \oplus K_i = B_1 B_2 \ldots B_8$, replaces every 6-bit group
+        $B_j$ with 4 bits from the S-box $S_j$, and permutes the 32-bit result with the table
+        $P$.
+  \item The halves are swapped, $R_{16} L_{16}$, and the final permutation $IP^{-1}$ gives
+        the ciphertext block.
+\end{enumerate}
+Decryption is the same algorithm with the round keys used in reverse order,
+$K_{16}, \ldots, K_1$, which is possible because of the Feistel structure.
+
+\textbf{The key schedule} (the subject of this task) produces the 16 round keys of 48 bits:
+\begin{enumerate}
+  \item The 64-bit key $K$ is permuted with the table PC-1 (Table~\ref{tab:pc1}). PC-1 drops
+        the 8 parity bits (positions 8, 16, \ldots, 64), so the result $K^+$ has 56 bits.
+  \item $K^+$ is split into two halves of 28 bits: $C_0$ (left) and $D_0$ (right).
+  \item For $i = 1, \ldots, 16$ the halves are rotated (shifted cyclically) to the left by
+        1 or 2 positions, according to Table~\ref{tab:shifts}:
+        $C_i = C_{i-1} \lll s_i$, $D_i = D_{i-1} \lll s_i$.
+  \item The round key is obtained from the 56 bits $C_i D_i$ with the table PC-2
+        (Table~\ref{tab:pc2}), which selects and rearranges 48 of them: $K_i = PC\text{-}2(C_i D_i)$.
+\end{enumerate}
+The total number of shifts is $4 \cdot 1 + 12 \cdot 2 = 28$, so after the 16th round
+$C_{16} = C_0$ and $D_{16} = D_0$.
+
+\begin{table}[H]
+  \centering
+  \begin{minipage}[t]{0.45\textwidth}
+    \centering
+    \caption{Permuted choice 1 (PC-1).}
+    \label{tab:pc1}
+    \small
+    \begin{tabular}{*{7}{c}}
+      \toprule
+      57 & 49 & 41 & 33 & 25 & 17 & 9 \\
+      1 & 58 & 50 & 42 & 34 & 26 & 18 \\
+      10 & 2 & 59 & 51 & 43 & 35 & 27 \\
+      19 & 11 & 3 & 60 & 52 & 44 & 36 \\
+      \midrule
+      63 & 55 & 47 & 39 & 31 & 23 & 15 \\
+      7 & 62 & 54 & 46 & 38 & 30 & 22 \\
+      14 & 6 & 61 & 53 & 45 & 37 & 29 \\
+      21 & 13 & 5 & 28 & 20 & 12 & 4 \\
+      \bottomrule
+    \end{tabular}
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.45\textwidth}
+    \centering
+    \caption{Permuted choice 2 (PC-2).}
+    \label{tab:pc2}
+    \small
+    \begin{tabular}{*{6}{c}}
+      \toprule
+      14 & 17 & 11 & 24 & 1 & 5 \\
+      3 & 28 & 15 & 6 & 21 & 10 \\
+      23 & 19 & 12 & 4 & 26 & 8 \\
+      16 & 7 & 27 & 20 & 13 & 2 \\
+      41 & 52 & 31 & 37 & 47 & 55 \\
+      30 & 40 & 51 & 45 & 33 & 48 \\
+      44 & 49 & 39 & 56 & 34 & 53 \\
+      46 & 42 & 50 & 36 & 29 & 32 \\
+      \bottomrule
+    \end{tabular}
+  \end{minipage}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Number of left shifts $s_i$ in round $i$.}
+  \label{tab:shifts}
+  \small
+  \begin{tabular}{l*{16}{c}}
+    \toprule
+    Round $i$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 & 11 & 12 & 13 & 14 & 15 & 16 \\
+    Shifts $s_i$ & 1 & 1 & 2 & 2 & 2 & 2 & 2 & 2 & 1 & 2 & 2 & 2 & 2 & 2 & 2 & 1 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The upper half of PC-1 builds $C_0$ and the lower half builds $D_0$. PC-2 takes its first 24
+bits only from $C_i$ (positions 1--28) and the last 24 bits only from $D_i$ (positions
+29--56); positions 9, 18, 22, 25, 35, 38, 43 and 54 are never used.
+
+% ------------------------------------------------------------------ 2
+\section{Introduction}
+
+DES was developed by IBM on the basis of the Lucifer cipher and adopted as a U.S. federal
+standard in 1977. For more than two decades it was the most widely used block cipher. Its
+56-bit key is too short today: in 1998 the EFF machine ``Deep Crack'' found a DES key by
+exhaustive search in 56 hours. DES was replaced by AES, but its triple version (3DES) is
+still found in legacy systems, and its structure (a Feistel network with round keys,
+expansion, S-boxes and permutations) is the basis of many other block ciphers.
+
+\subsection{Input Format}
+
+The program accepts the input in three ways:
+\begin{itemize}
+  \item $K^+$ entered directly, as 56 binary digits or 14 hexadecimal digits (spaces are
+        ignored, so $K^+$ can be typed in groups of 7 bits);
+  \item an 8-character key $K$ (printable ASCII characters, codes 32--126), from which
+        $K^+$ is computed with PC-1, as in task 2.1;
+  \item a random $K^+$ of 56 bits, generated with the \texttt{secrets} module.
+\end{itemize}
+Any other input produces an error message that states the allowed format, and the value is
+requested again.
+
+% ------------------------------------------------------------------ 3
+\section{IMPLEMENTATION}
+
+The task is implemented in Python 3 in the console program \texttt{des\_round\_keys.py}.
+The bits are stored as strings of the characters \texttt{0} and \texttt{1}, so every
+intermediate value can be printed exactly as it is used. A separate file,
+\texttt{test\_des\_round\_keys.py}, contains unit tests.
+
+\subsection{Permutations and Shifts}
+
+\begin{lstlisting}[caption={Basic operations on bit strings}]
+def permute(bits, table):
+    return "".join(bits[pos - 1] for pos in table)
+
+def rotate_left(bits, n):
+    return bits[n:] + bits[:n]
+\end{lstlisting}
+
+The tables PC-1 and PC-2 contain the positions of the input bits numbered from 1, as in the
+standard; \texttt{permute} builds the output by taking, for every entry of the table, the
+input bit at that position. The same function is used for PC-1 and PC-2. A cyclic left
+shift by $n$ moves the first $n$ bits to the end.
+
+\subsection{The Key Schedule}
+
+\begin{lstlisting}[caption={Computation of $K^+$, $C_i$, $D_i$ and $K_i$}]
+def key_to_bits(key):
+    return "".join(format(ord(ch), "08b") for ch in key)
+
+def k_plus_from_key(key):
+    return permute(key_to_bits(key), PC1)
+
+def halves(k_plus):
+    c, d = k_plus[:28], k_plus[28:]
+    result = [(c, d)]
+    for shift in SHIFTS:
+        c, d = rotate_left(c, shift), rotate_left(d, shift)
+        result.append((c, d))
+    return result
+
+def round_keys(k_plus):
+    return [permute(c + d, PC2) for c, d in halves(k_plus)[1:]]
+\end{lstlisting}
+
+\texttt{halves} returns the pairs $(C_0, D_0), \ldots, (C_{16}, D_{16})$; each pair is
+obtained from the previous one by the shift of Table~\ref{tab:shifts}. \texttt{round\_keys}
+applies PC-2 to the concatenation $C_i D_i$ for $i = 1, \ldots, 16$.
+
+\subsection{Results}
+
+\paragraph{Step 0: $K^+ = PC\text{-}1(K)$.} For the 8-character key $K = $ \texttt{Lab4\_DES}
+every character is replaced by its 8-bit ASCII code (Figure~\ref{fig:pc1}):
+\begin{center}\small
+$K = $ \bits{01001100 01100001 01100010 00110100 01011111 01000100 01000101 01010011}.
+\end{center}
+PC-1 takes bit 57 of $K$ as the first bit of $K^+$, bit 49 as the second, and so on:
+\begin{center}\small
+$K^+ = $ \bits{0000000 0111101 1100001 1101001 1001010 0011110 0100010 0011000}
+$= $ \texttt{00F70E99479118}$_{16}$.
+\end{center}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{../screenshots/fig1_k_plus_pc1.png}
+  \caption{Conversion of the key \texttt{Lab4\_DES} to bits and the computation of $K^+$ with PC-1.}
+  \label{fig:pc1}
+\end{figure}
+
+\paragraph{Step 1: $C_i$ and $D_i$.} The first 28 bits of $K^+$ form $C_0$, the last 28
+bits form $D_0$. Every next pair is obtained by a left rotation (Figure~\ref{fig:cd}). For
+example, in round 1 the first bit of $C_0$ moves to the end:
+\begin{align*}
+  C_0 &= \bits{0000000011110111000011101001}, & C_1 &= \bits{0000000111101110000111010010}, \\
+  D_0 &= \bits{1001010001111001000100011000}, & D_1 &= \bits{0010100011110010001000110001}.
+\end{align*}
+As expected, $C_{16} = C_0$ and $D_{16} = D_0$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{../screenshots/fig2_c_d_halves.png}
+  \caption{The halves $C_i$ and $D_i$ for $i = 0, \ldots, 16$.}
+  \label{fig:cd}
+\end{figure}
+
+\paragraph{Step 2: $K_i = PC\text{-}2(C_i D_i)$.} PC-2 selects 48 of the 56 bits of
+$C_i D_i$. For $K_1$, the first six entries of PC-2 are 14, 17, 11, 24, 1, 5, and the bits of
+$C_1$ at these positions are 1, 0, 1, 1, 0, 0, so $K_1$ starts with \bits{101100}.
+Table~\ref{tab:keys} lists all the round keys, and Figure~\ref{fig:keys} shows them in the
+program.
+
+\begin{table}[H]
+  \centering
+  \caption{The 16 round keys for $K = $ \texttt{Lab4\_DES}.}
+  \label{tab:keys}
+  \small
+  \begin{tabular}{rll}
+    \toprule
+    $i$ & $K_i$ (48 bits) & hex \\
+    \midrule
+    1  & \bits{101100 001011 000001 001110 011110 011010 001100 000000} & \texttt{B0B04E79A300} \\
+    2  & \bits{100000 000011 111011 010110 000101 101000 001000 111101} & \texttt{803ED616823D} \\
+    3  & \bits{011101 000111 011001 010000 000100 110001 110111 000100} & \texttt{747650131DC4} \\
+    4  & \bits{010001 101101 010101 100000 000010 001010 000110 110001} & \texttt{46D56008A1B1} \\
+    5  & \bits{110010 101100 000101 010111 011000 110110 110000 000101} & \texttt{CAC157636C05} \\
+    6  & \bits{001011 011100 001100 001011 011010 100000 000110 011010} & \texttt{2DC30B6A019A} \\
+    7  & \bits{001000 110001 000110 101011 100001 010101 000100 001111} & \texttt{2311AB85510F} \\
+    8  & \bits{101110 010000 100011 010001 010001 100001 001011 100000} & \texttt{B908D14612E0} \\
+    9  & \bits{000110 010101 100001 011010 010110 001110 000001 010010} & \texttt{19585A58E052} \\
+    10 & \bits{001001 000110 100111 001100 011001 011100 010000 001100} & \texttt{2469CC65C40C} \\
+    11 & \bits{000100 100110 110100 000101 100010 000011 010011 001010} & \texttt{126D058834CA} \\
+    12 & \bits{010010 010010 110100 110001 101011 001101 001000 100101} & \texttt{492D31ACD225} \\
+    13 & \bits{110001 011010 010010 101101 000100 100100 111011 100010} & \texttt{C5A4AD124EE2} \\
+    14 & \bits{110100 111000 011010 000010 100111 001000 100100 010001} & \texttt{D386829C8911} \\
+    15 & \bits{011110 001001 101010 100010 100000 110110 011001 010000} & \texttt{789AA2836650} \\
+    16 & \bits{101000 011011 101000 100000 110000 010001 101011 000011} & \texttt{A1BA20C11AC3} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{../screenshots/fig3_round_keys.png}
+  \caption{The table PC-2 and the 16 round keys.}
+  \label{fig:keys}
+\end{figure}
+
+\paragraph{Random input.} Figure~\ref{fig:random} shows the third way of giving the input:
+a random $K^+$ generated by the program.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{../screenshots/fig6_random_k_plus.png}
+  \caption{A randomly generated $K^+$ and its halves $C_i$, $D_i$.}
+  \label{fig:random}
+\end{figure}
+
+\subsection{Handling of Invalid Input}
+
+Figures~\ref{fig:invk} and~\ref{fig:invkey} show the messages for invalid input: a menu
+option that does not exist, a $K^+$ that is too short, a $K^+$ with characters that are not
+hexadecimal digits, a key that does not have 8 characters and a key with a non-ASCII
+character. In Figure~\ref{fig:invk} the correct $K^+$ is finally typed in groups of 7 bits.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../screenshots/fig4_invalid_k_plus.png}
+  \caption{Messages for an invalid option and an invalid $K^+$.}
+  \label{fig:invk}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{../screenshots/fig5_invalid_key.png}
+  \caption{Messages for a key of wrong length and a key with a non-ASCII character.}
+  \label{fig:invkey}
+\end{figure}
+
+\subsection{Testing}
+
+The implementation was checked on the well-known example from J.~O.~Grabbe, \textit{The DES
+Algorithm Illustrated}, with the key $K = $ \texttt{133457799BBCDFF1}$_{16}$. The unit tests
+check that the program obtains the same $K^+ = $ \texttt{F0CCAAF556678F}$_{16}$, the same
+$C_0, D_0, C_1, D_1$ and the same round keys, for example
+\begin{center}\small
+$K_1 = $ \bits{000110 110000 001011 101111 111111 000111 000001 110010}, \\
+$K_{16} = $ \bits{110010 110011 110110 001011 000011 100001 011111 110101}.
+\end{center}
+The tests also check that $C_{16} = C_0$, $D_{16} = D_0$ and that invalid values of $K^+$
+and of the key are rejected. All 6 tests pass. The same $K^+$ is used in
+Figure~\ref{fig:invk}.
+
+% ------------------------------------------------------------------ 4
+\section{CONCLUSION}
+
+Within this laboratory work, the key schedule of the DES algorithm was implemented in
+Python. Starting from $K^+$, or from an 8-character key through PC-1, the program computes
+the halves $C_i$, $D_i$ and all 16 round keys $K_i$, and displays the tables and every
+intermediate step. The results agree with the reference example of Grabbe.
+
+\textbf{The key schedule is simple but essential.} It uses only bit permutations and cyclic
+shifts, so it is cheap to compute, yet every round gets a different 48-bit key. Because of
+the shifts, each key bit takes part in about 14 of the 16 round keys, in different positions,
+which spreads the influence of the key over the whole encryption. Because the total shift is
+28, the schedule returns to $C_0 D_0$ after 16 rounds; for decryption the same keys are
+simply used in reverse order.
+
+\textbf{The weakness of DES is the length of the key, not its structure.} Only 56 of the 64
+key bits are used, so there are $2^{56} \approx 7.2 \cdot 10^{16}$ keys, which can be
+searched exhaustively with modern hardware. The key schedule also has \textit{weak keys}: if
+$C_0$ and $D_0$ consist only of zeros or only of ones, all 16 round keys are equal and
+encryption becomes its own inverse. These are the reasons why DES was replaced by 3DES and
+then by AES.
+
+In conclusion, during this work I learned how DES builds its round keys from the main key,
+how the permutation tables PC-1 and PC-2 and the shift schedule work, and how the key
+schedule fits into the Feistel structure of the whole algorithm.
+
+\section{SOURCE CODE}
+
+The full source code is available on GitHub:
+\url{https://github.com/veacheslavv/CS_Labs/tree/main/Lab4}
+
+\end{document}
