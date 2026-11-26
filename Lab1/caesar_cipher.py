@@ -1,15 +1,7 @@
-"""
-Laboratory Work No. 1 - The Caesar Cipher
-Author: Veaceslav Morari, FAF-243
-
-Task 1.1 - Caesar cipher over the Romanian alphabet (n = 31)
-Task 1.2 - Caesar cipher with two keys (numeric shift + keyword permutation)
-"""
 
 import sys
 import unicodedata
 
-# Romanian alphabet in the order from Table 2 (A = 0, Ă = 1, ..., Z = 30).
 ALPHABET = ["A", "Ă", "Â", "B", "C", "D", "E", "F", "G", "H", "I", "Î", "J",
             "K", "L", "M", "N", "O", "P", "Q", "R", "S", "Ș", "T", "Ț", "U",
             "V", "W", "X", "Y", "Z"]
@@ -18,11 +10,9 @@ LOWERCASE = ["a", "ă", "â", "b", "c", "d", "e", "f", "g", "h", "i", "î", "j",
              "v", "w", "x", "y", "z"]
 N = len(ALPHABET)  # 31
 
-# Letter -> code, built only from Table 2 (no ASCII / Unicode arithmetic).
 CODE = {letter: i for i, letter in enumerate(ALPHABET)}
 
-# Every accepted input character mapped to its uppercase Romanian letter.
-# Ş/Ţ with a cedilla are accepted as Ș/Ț with a comma below.
+
 TO_UPPER = {}
 for upper, lower in zip(ALPHABET, LOWERCASE):
     TO_UPPER[upper] = upper
@@ -36,12 +26,7 @@ MIN_KEYWORD_LEN = 7
 # ---------------------------------------------------------------- validation
 
 def normalize_text(text):
-    """Remove spaces and convert to uppercase Romanian letters.
 
-    Returns (letters, None) on success or (None, bad_char) on the first
-    character that is not a Romanian letter.
-    """
-    # NFC joins letters typed as base + combining mark (e.g. a + ˘ -> ă).
     text = unicodedata.normalize("NFC", text)
     result = []
     for ch in text:
@@ -54,7 +39,6 @@ def normalize_text(text):
 
 
 def parse_key(raw):
-    """Return the key as int if it is an integer in [1, 30], else None."""
     raw = raw.strip()
     if not raw.isdigit():
         return None
@@ -65,7 +49,6 @@ def parse_key(raw):
 # ------------------------------------------------------------------ ciphers
 
 def build_permuted_alphabet(keyword):
-    """Keyword letters first (first occurrence only), then the rest in order."""
     permuted = []
     for letter in keyword + "".join(ALPHABET):
         if letter not in permuted:
@@ -74,21 +57,17 @@ def build_permuted_alphabet(keyword):
 
 
 def shift_text(text, key, alphabet):
-    """Replace every letter by the one `key` positions further in `alphabet`.
 
-    A negative key shifts backwards (used for decryption). Python's % always
-    returns a value in 0..n-1, so (y - k) mod n never becomes negative.
-    """
     position = {letter: i for i, letter in enumerate(alphabet)}
     return "".join(alphabet[(position[ch] + key) % N] for ch in text)
 
 
 def caesar_encrypt(text, k):
-    return shift_text(text, k, ALPHABET)          # c = (x + k) mod n
+    return shift_text(text, k, ALPHABET)          # c = (x + k) mod n  C = (P + k) mod 31
 
 
 def caesar_decrypt(text, k):
-    return shift_text(text, -k, ALPHABET)         # m = (y - k) mod n
+    return shift_text(text, -k, ALPHABET)         # m = (y - k) mod n   # P = (C − k) mod 31
 
 
 def caesar2_encrypt(text, k1, keyword):
@@ -149,7 +128,7 @@ def print_alphabet_table(title, alphabet):
 
 
 def run_task_1_1():
-    print("\n=== Task 1.1: Caesar cipher (Romanian alphabet, n = 31) ===")
+    print("\nTask 1.1: Caesar cipher (Romanian alphabet, n = 31) ")
     op = ask_choice("Operation - [E]ncrypt or [D]ecrypt: ", ["E", "D"])
     k = ask_key(f"Key k ({MIN_KEY}-{MAX_KEY}): ")
     if op == "E":
@@ -179,13 +158,11 @@ def run_task_1_2():
 
 
 def main():
-    # Make sure Romanian letters are read and printed correctly on Windows.
     for stream in (sys.stdin, sys.stdout):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
 
     while True:
-        print("\n========== Laboratory Work No. 1 - Caesar Cipher ==========")
         print("1 - Task 1.1: Caesar cipher")
         print("2 - Task 1.2: Caesar cipher with a permutation (two keys)")
         print("0 - Exit")

@@ -1,0 +1,348 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}  % Latin Modern by default, supports Ă Â Î Ș Ț
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+
+\captionsetup{labelsep=colon}
+\renewcommand{\lstlistingname}{Listing}
+
+\definecolor{codebg}{gray}{0.96}
+\definecolor{codeframe}{gray}{0.85}
+\definecolor{codecomment}{rgb}{0.0,0.55,0.0}
+\definecolor{codenumber}{gray}{0.5}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue},
+  commentstyle=\color{codecomment},
+  stringstyle=\color{black},
+  numbers=left,
+  numberstyle=\tiny\color{codenumber},
+  numbersep=6pt,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framerule=0.4pt,
+  showstringspaces=false,
+  breaklines=true,
+  tabsize=4,
+  columns=fullflexible,
+  keepspaces=true,
+  captionpos=b,
+  xleftmargin=1.5em,
+  framexleftmargin=1.5em
+}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title page
+\begin{titlepage}
+  \centering
+  \vspace*{0.5cm}
+  {\bfseries Ministerul Educaţiei şi Cercetării al Republicii Moldova\par}
+  \vspace{0.25cm}
+  {\bfseries Universitatea Tehnică a Moldovei\par}
+  \vspace{0.25cm}
+  {\bfseries Facultatea Calculatoare, Informatică şi Microelectronică\par}
+
+  \vspace{4cm}
+  {\LARGE Laboratory work 3:\par}
+  \vspace{0.3cm}
+  {\Large\bfseries Polyalphabetic Ciphers\par}
+  \vspace{0.2cm}
+  {\large\bfseries (The Vigen\`ere Cipher, Task 3.2)\par}
+
+  \vspace{3cm}
+  \hspace{4cm}
+  \begin{minipage}{0.5\textwidth}
+    \textbf{Elaborated:}\\
+    st. gr. FAF-243 Morari Veaceslav
+
+    \vspace{0.5cm}
+    \textbf{Verified:}\\
+    asist. univ. Zaica Maia
+  \end{minipage}
+
+  \vfill
+  {\large Chişinău -- 2026\par}
+\end{titlepage}
+
+% ------------------------------------------------------------------ contents
+\tableofcontents
+\newpage
+
+% ------------------------------------------------------------------ 1
+\section{ALGORITHM ANALYSIS}
+
+\subsection{Objective}
+
+Study polyalphabetic substitution ciphers, understand how they hide the letter
+frequencies that make monoalphabetic ciphers easy to break, and implement the
+Vigen\`ere cipher for the Romanian alphabet.
+
+\subsection{Tasks}
+
+Students with an even number in the group register solve Task 3.2: implement the
+Vigen\`ere cipher for messages in Romanian (31 letters), encoded with the numbers
+$0, 1, \ldots, 30$. The text may contain only the letters `A'--`Z' and `a'--`z' (together
+with the Romanian letters Ă, Â, Î, Ș, Ț); for any other character the program must show the
+correct range of characters. The key must have at least 7 letters. Encryption and
+decryption must follow the formulas of the mathematical model. Spaces are removed from the
+message first, then all letters are converted to uppercase. The user chooses the operation
+(encryption or decryption), enters the key and the message or the cryptogram, and obtains
+the cryptogram or the decrypted message.
+
+\subsection{Theoretical Notes}
+
+A \textbf{monoalphabetic} cipher always replaces a plaintext letter with the same
+ciphertext letter, so the frequency distribution of the ciphertext is just a permutation of
+the distribution of the language, and it can be broken by frequency analysis (Laboratory
+work 2). A \textbf{polyalphabetic} cipher uses several substitution alphabets in turn: the
+image of a letter depends on its position in the text. The frequent letters are then spread
+over many ciphertext letters, and the frequency distribution of the ciphertext becomes much
+flatter.
+
+The \textbf{Vigen\`ere cipher} is the best known polyalphabetic cipher. It was first
+described by Giovan Battista Bellaso in 1553 and was later wrongly attributed to Blaise de
+Vigen\`ere. It uses the same operation as the Caesar cipher, but instead of one shift it
+uses several: the key is a word $k = k_1 k_2 \ldots k_L$, and the letter $m_i$ of the
+message is shifted by the key letter $k_i$, where the key is repeated as many times as
+needed. For an alphabet with $n$ letters:
+\begin{align*}
+  c_i &= (m_i + k_i) \bmod n, \\
+  m_i &= (c_i - k_i) \bmod n.
+\end{align*}
+For the Romanian alphabet $n = 31$. The same calculation can be done with the
+\textit{Tabula Recta}, a table with all $n$ shifted alphabets: the ciphertext letter is at
+the intersection of the row of the message letter and the column of the key letter.
+
+The cipher has two advantages over the Caesar cipher: the attacker does not know the length
+of the key, and the number of keys grows exponentially with it. With the minimum key length
+of 7 letters required by the task, an exhaustive search over the Romanian alphabet must try
+$31^7 = 27\,512\,614\,111 \approx 2.75 \cdot 10^{10}$ keys.
+
+% ------------------------------------------------------------------ 2
+\section{Introduction}
+
+For three centuries the Vigen\`ere cipher was known as \textit{le chiffre ind\'echiffrable},
+``the indecipherable cipher''. It was used for diplomatic and military communications up to
+the 19th century and was still used as a field cipher during the American Civil War. Its
+general solution was published only in 1863 by Friedrich Kasiski, who showed how to find
+the key length from repeated fragments of the ciphertext.
+
+\subsection{Alphabet Encoding}
+
+As in Laboratory work 1, the letters are encoded only with the table of the Romanian
+alphabet (Table~\ref{tab:alphabet}). Built-in character encodings (ASCII or Unicode code
+points) are not used in the calculations.
+
+\begin{table}[H]
+  \centering
+  \caption{Letter encoding of the Romanian alphabet ($n = 31$).}
+  \label{tab:alphabet}
+  \setlength{\tabcolsep}{2.1pt}
+  \scriptsize
+  \begin{tabular}{l*{31}{c}}
+    \toprule
+    \textbf{Letter} & A & Ă & Â & B & C & D & E & F & G & H & I & Î & J & K & L & M & N & O & P & Q & R & S & Ș & T & Ț & U & V & W & X & Y & Z \\
+    \textbf{Code}   & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 & 11 & 12 & 13 & 14 & 15 & 16 & 17 & 18 & 19 & 20 & 21 & 22 & 23 & 24 & 25 & 26 & 27 & 28 & 29 & 30 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Input Format}
+
+The message and the cryptogram may contain only Romanian letters, in upper or lower case,
+and spaces; spaces are removed and the text is converted to uppercase before the operation.
+The key must contain only Romanian letters and have at least 7 letters. The letters Ș and Ț
+are also accepted when typed with a cedilla (Ş, Ţ), so text typed on different keyboards is
+handled in the same way.
+
+% ------------------------------------------------------------------ 3
+\section{IMPLEMENTATION}
+
+The task is implemented in Python 3 in a console program, \texttt{vigenere\_cipher.py}. A
+menu lets the user choose encryption or decryption, then enter the key and the text. Besides
+the result, the program prints the calculation table in the same form as the example of the
+laboratory guide, so every letter can be checked by hand. A separate file,
+\texttt{test\_vigenere\_cipher.py}, contains unit tests.
+
+\subsection{Letter Encoding and Input Validation}
+
+\begin{lstlisting}[caption={Romanian alphabet and text normalization}]
+ALPHABET = ["A", "Ă", "Â", "B", "C", "D", "E", "F", "G", "H", "I", "Î", "J",
+            "K", "L", "M", "N", "O", "P", "Q", "R", "S", "Ș", "T", "Ț", "U",
+            "V", "W", "X", "Y", "Z"]
+N = len(ALPHABET)  # 31
+
+def normalize_text(text):
+    text = unicodedata.normalize("NFC", text)
+    result = []
+    for ch in text:
+        if ch == " ":
+            continue
+        if ch not in TO_UPPER:
+            return None, ch          # first rejected character
+        result.append(TO_UPPER[ch])
+    return "".join(result), None
+\end{lstlisting}
+
+The alphabet is stored as a list in the order of Table~\ref{tab:alphabet}, so the code of a
+letter is its index. The dictionary \texttt{TO\_UPPER} maps every accepted character
+(upper case, lower case and the cedilla variants of Ș and Ț) to its uppercase letter.
+\texttt{normalize\_text} removes the spaces, converts the text to uppercase and returns the
+first invalid character, so that the error message can name it. The functions
+\texttt{ask\_key} and \texttt{ask\_text} repeat the question until a valid value is entered
+and show the allowed range of characters: A--Z, a--z, Ă Â Î Ș Ț and ă â î ș ț.
+\texttt{ask\_key} also checks that the key has at least 7 letters.
+
+\subsection{Encryption and Decryption}
+
+\begin{lstlisting}[caption={The Vigen\`ere cipher}]
+def vigenere(text, key, sign, alphabet=ALPHABET):
+    n = len(alphabet)
+    code = {letter: i for i, letter in enumerate(alphabet)}
+    result = []
+    for i, ch in enumerate(text):
+        k = code[key[i % len(key)]]
+        result.append(alphabet[(code[ch] + sign * k) % n])
+    return "".join(result)
+
+def vigenere_encrypt(message, key, alphabet=ALPHABET):
+    return vigenere(message, key, +1, alphabet)       # c_i = (m_i + k_i) mod n
+
+def vigenere_decrypt(cryptogram, key, alphabet=ALPHABET):
+    return vigenere(cryptogram, key, -1, alphabet)    # m_i = (c_i - k_i) mod n
+\end{lstlisting}
+
+The letter at position $i$ of the text is combined with the key letter at position
+$i \bmod L$, where $L$ is the length of the key, so the key is repeated over the whole text
+without building a long copy of it. Encryption adds the code of the key letter, decryption
+subtracts it. Python's \texttt{\%} operator always returns a value from 0 to $n-1$, so
+$(c_i - k_i) \bmod n$ never becomes negative. The alphabet is a parameter with the Romanian
+alphabet as default value; the tests use this to check the implementation on the example
+from the laboratory guide, which uses the English alphabet ($n = 26$).
+
+\subsection{Results}
+
+Figure~\ref{fig:enc} shows the encryption of the message ``Criptografia este știința
+scrierii secrete'' with the key \texttt{SECURITATE}. The program removes the spaces, converts
+the text to uppercase, repeats the key under the message and prints the codes of the
+letters, their sum modulo 31 and the resulting letters.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../screenshots/fig1_encryption.png}
+  \caption{Encryption with the key SECURITATE.}
+  \label{fig:enc}
+\end{figure}
+
+Table~\ref{tab:check} checks the first five letters by hand. For the letters P and T the
+sum is larger than 30, so 31 is subtracted.
+
+\begin{table}[H]
+  \centering
+  \caption{Manual check of the encryption (key SECURITATE).}
+  \label{tab:check}
+  \begin{tabular}{cccccc}
+    \toprule
+    \textbf{Letter $m_i$} & $m_i$ & \textbf{Key $k_i$} & $k_i$ & $(m_i + k_i) \bmod 31$ & \textbf{Letter $c_i$} \\
+    \midrule
+    C & 4  & S & 21 & 25 & U \\
+    R & 20 & E & 6  & 26 & V \\
+    I & 10 & C & 4  & 14 & L \\
+    P & 18 & U & 25 & $43 - 31 = 12$ & J \\
+    T & 23 & R & 20 & $43 - 31 = 12$ & J \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The result shows the polyalphabetic nature of the cipher. The letter I appears four times
+in the word ``CRIPTOGRAFIAESTEȘTII'' and is encrypted as L, A, Â and N, because each time it
+falls under a different key letter. In the opposite direction, the same ciphertext letter J
+stands for both P and T. A frequency count of the cryptogram therefore no longer shows
+directly which letter is the most common in the message.
+
+Figure~\ref{fig:dec} shows the decryption of the obtained cryptogram
+\begin{center}
+  \texttt{UVLJJWARTKAEIMJNLTÂNEZCMȚZÂEJNAWIYHNME}
+\end{center}
+with the same key. The original message is recovered (without spaces, as required by the
+task).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../screenshots/fig2_decryption.png}
+  \caption{Decryption of the cryptogram with the key SECURITATE.}
+  \label{fig:dec}
+\end{figure}
+
+\subsection{Handling of Invalid Input}
+
+Figure~\ref{fig:invalid} shows the messages displayed for invalid input: a menu option that
+does not exist, a key with only 6 letters, a key with a digit and a message with a digit and
+punctuation. In every case the program names the wrong character or value, states the
+allowed range and asks for the value again. After correct values are entered, the message
+``Atacul începe în zori'' is encrypted as \texttt{SYCYLȚBNWJGJMIQWJI}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../screenshots/fig3_invalid_input.png}
+  \caption{Messages for a wrong menu option, a short key and invalid characters.}
+  \label{fig:invalid}
+\end{figure}
+
+\subsection{Testing}
+
+The unit tests check the text normalization, the repetition of the key, the encryption and
+decryption of the example from the laboratory guide (``PERASPERAADASTRA'' with the key
+SUPER gives ``HYGEJHYGERVUHXIS'' over the English alphabet), the wrap-around over the
+Romanian alphabet in both directions (Ș $+$ Z $=$ S and A $-$ Z $=$ Ă), and that decryption
+restores the message for several keys. All 6 tests pass.
+
+% ------------------------------------------------------------------ 4
+\section{CONCLUSION}
+
+Within this laboratory work, the Vigen\`ere cipher was implemented in Python for the
+31-letter Romanian alphabet. The program encrypts and decrypts according to the formulas
+$c_i = (m_i + k_i) \bmod 31$ and $m_i = (c_i - k_i) \bmod 31$, validates the key and the text,
+and prints the calculation table, so each step can be checked by hand. The correctness was
+confirmed by unit tests, including the example from the laboratory guide, and by manual
+calculations.
+
+\textbf{The Vigen\`ere cipher hides the letter frequencies.} Unlike the Caesar cipher and
+the monoalphabetic cipher of Laboratory work 2, the same plaintext letter is replaced by
+different ciphertext letters: in the example, the four letters I of the message became L, A,
+Â and N. Frequent letters are spread over several ciphertext letters, so the simple frequency
+analysis used in Laboratory work 2 no longer works directly.
+
+\textbf{The key space is large, but the cipher is still breakable.} With a key of 7 letters
+there are already $31^7 \approx 2.75 \cdot 10^{10}$ keys, and every additional letter
+multiplies this number by 31. However, the key is repeated periodically, so the letters at
+positions $i, i + L, i + 2L, \ldots$ are encrypted with the same Caesar shift. Once the key
+length $L$ is found, for example with the Kasiski test (distances between repeated fragments)
+or with the index of coincidence, the cryptogram splits into $L$ Caesar ciphers, each of
+which can be broken by frequency analysis. Longer keys and longer messages without key
+repetition make this attack harder; a random key as long as the message would make it
+impossible.
+
+In conclusion, during this work I learned how a polyalphabetic cipher works, why it is
+stronger than a monoalphabetic one, how to apply a repeating key with modular arithmetic over
+a non-English alphabet, and what weakness remains because of the periodicity of the key.
+
+\section{SOURCE CODE}
+
+The full source code is available on GitHub:
+\url{https://github.com/veacheslavv/CS_Labs/tree/main/Lab3}
+
+\end{document}

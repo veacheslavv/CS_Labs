@@ -8,5 +8,8 @@
 | --- | --- | --- |
 | 1 | The Caesar cipher (classic and with a keyword permutation) | [Lab1](Lab1) |
 | 2 | Cryptanalysis of monoalphabetic ciphers (frequency analysis, variant 16) | [Lab2](Lab2) |
+| 3 | Polyalphabetic ciphers (the Vigenère cipher, task 3.2) | [Lab3](Lab3) |
+| 4 | Block ciphers. DES: the 16 round keys (task 2.5) | [Lab4](Lab4) |
+| 5 | Public key cryptography (RSA, ElGamal, Diffie-Hellman) | [Lab5](Lab5) |
 
 Each lab folder contains the source code, tests, screenshots and the report (`report/`).

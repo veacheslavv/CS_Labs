@@ -1,27 +1,10 @@
-"""
-Laboratory Work No. 2 - Cryptanalysis of monoalphabetic ciphers
-Author: Veaceslav Morari, FAF-243
-
-A small frequency-analysis tool (similar to the interactive-maths.com service):
-  * counts the letters of a ciphertext and compares them with English frequencies;
-  * lets the analyst guess substitutions step by step and shows the partly
-    decrypted text (ciphertext letters in UPPER case, guessed letters in lower case);
-  * recovers the full key and the final plaintext.
-
-Usage:
-  python frequency_analysis.py variant16_ciphertext.txt              # interactive mode
-  python frequency_analysis.py variant16_ciphertext.txt --steps variant16_steps.txt
-  python frequency_analysis.py variant16_ciphertext.txt --plot charts/
-"""
-
-import argparse
 import os
 import sys
 from collections import Counter
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-# Table 2.2 - frequency of English letters, %.
+# таблица 2.2 - частота букв английского языка, %.
 ENGLISH_FREQ = {
     "A": 8.17, "B": 1.49, "C": 2.78, "D": 4.25, "E": 12.70, "F": 2.23, "G": 2.01,
     "H": 6.09, "I": 6.97, "J": 0.15, "K": 0.77, "L": 4.03, "M": 2.41, "N": 6.75,
@@ -29,17 +12,22 @@ ENGLISH_FREQ = {
     "V": 0.98, "W": 2.36, "X": 0.15, "Y": 1.97, "Z": 0.07,
 }
 
+# файлы — укажи свои пути, если они лежат в другом месте
+CIPHERTEXT_FILE = "variant16_ciphertext.txt"
+STEPS_FILE = "variant16_steps.txt"
+CHARTS_FOLDER = "charts"
 
-# ------------------------------------------------------------------ analysis
+
+# ------------------------------------------------------------------ анализ
 
 def letter_counts(text):
-    """Number of occurrences of every letter A-Z (case-insensitive)."""
+    #количество вхождений каждой буквы A-Z (без учёта регистра)
     counts = Counter(ch for ch in text.upper() if ch in ALPHABET)
     return {letter: counts.get(letter, 0) for letter in ALPHABET}
 
 
 def sorted_by_frequency(counts):
-    """Letters ordered from the most to the least frequent (ties alphabetically)."""
+    #буквы от самой частой к самой редкой (при равенстве — по алфавиту)
     return sorted(counts, key=lambda letter: (-counts[letter], letter))
 
 
@@ -48,11 +36,11 @@ def english_order():
 
 
 def partial_decrypt(text, mapping):
-    """Replace guessed cipher letters by lower-case plaintext letters.
+    #заменяет угаданные буквы шифротекста на строчные буквы открытого текста
 
-    Letters without a guess stay as UPPER-case ciphertext, exactly like in the
-    example from the laboratory work. Other characters are not encrypted.
-    """
+    #буквы без догадки остаются заглавными
+    #остальные символы не шифруются
+
     result = []
     for ch in text.upper():
         result.append(mapping.get(ch, ch) if ch in ALPHABET else ch)
@@ -60,7 +48,7 @@ def partial_decrypt(text, mapping):
 
 
 def full_decrypt(text, mapping):
-    """Decrypt keeping the original upper/lower case of the ciphertext."""
+    #расшифровка с сохранением оригинального регистра шифротекста
     result = []
     for ch in text:
         upper = ch.upper()
@@ -73,13 +61,13 @@ def full_decrypt(text, mapping):
 
 
 def recover_key(mapping):
-    """Plaintext alphabet a..z -> ciphertext letter (Table 2.5 in the lab)."""
+    #алфавит открытого текста a..z -> буква шифротекста (таблица 2.5 в лабе)
     inverse = {plain: cipher for cipher, plain in mapping.items()}
     return {plain: inverse.get(plain, "?") for plain in ALPHABET.lower()}
 
 
 def add_substitution(mapping, cipher, plain):
-    """Add the guess cipher -> plain. Returns an error message or None."""
+    #добавляет догадку шифр -> открытый текст. возвращает сообщение об ошибке или None
     cipher, plain = cipher.upper(), plain.lower()
     if cipher not in ALPHABET or len(plain) != 1 or not plain.isalpha():
         return "a substitution looks like W=t (one cipher letter = one plain letter)"
@@ -90,7 +78,7 @@ def add_substitution(mapping, cipher, plain):
     return None
 
 
-# ------------------------------------------------------------------ printing
+# вывод------------------------------------------------------------------
 
 def print_frequency_tables(counts):
     total = sum(counts.values())
@@ -129,7 +117,7 @@ def print_wrapped(text, width=95, limit=None):
         print("  ...")
 
 
-# ------------------------------------------------------------------ charts
+# графики------------------------------------------------------------------
 
 def save_charts(counts, folder):
     import matplotlib
@@ -162,10 +150,10 @@ def save_charts(counts, folder):
         print(f"Saved {os.path.join(folder, name)}")
 
 
-# ------------------------------------------------------------------ modes
+# режимы работы------------------------------------------------------------------
 
 def read_steps(path):
-    """Each non-empty line: 'V=e W=t  # comment'. Returns [(comment, pairs)]."""
+    #каждая непустая строка: 'V=e W=t  # комментарий'. возвращает [(комментарий, пары)]
     steps = []
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -176,7 +164,7 @@ def read_steps(path):
     return steps
 
 
-def run_steps(text, steps_path, preview_lines):
+def run_steps(text, steps_path, preview_lines=6):
     mapping = {}
     for number, (comment, pairs) in enumerate(read_steps(steps_path), start=1):
         for cipher, plain in pairs:
@@ -190,61 +178,32 @@ def run_steps(text, steps_path, preview_lines):
     return mapping
 
 
-def run_interactive(text, preview_lines):
-    mapping = {}
-    print("Commands: W=t (add guess), -W (remove), show, freq, key, done\n")
-    print_wrapped(partial_decrypt(text, mapping), limit=preview_lines)
-    while True:
-        command = input("\n> ").strip()
-        if command == "done":
-            return mapping
-        if command == "show":
-            print_wrapped(partial_decrypt(text, mapping))
-        elif command == "freq":
-            print_frequency_tables(letter_counts(text))
-        elif command == "key":
-            print_key(mapping)
-        elif command.startswith("-") and len(command) == 2:
-            mapping.pop(command[1].upper(), None)
-            print_wrapped(partial_decrypt(text, mapping), limit=preview_lines)
-        elif "=" in command:
-            errors = [add_substitution(mapping, *pair.split("=", 1)) for pair in command.split()]
-            for error in filter(None, errors):
-                print(f"  Error: {error}")
-            print_wrapped(partial_decrypt(text, mapping), limit=preview_lines)
-        else:
-            print("  Unknown command. Use W=t, -W, show, freq, key or done.")
-
-
 def main():
     for stream in (sys.stdin, sys.stdout):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
 
-    parser = argparse.ArgumentParser(description="Frequency analysis of a monoalphabetic cipher")
-    parser.add_argument("ciphertext", help="file with the intercepted ciphertext")
-    parser.add_argument("--steps", help="file with the substitution steps to replay")
-    parser.add_argument("--plot", metavar="FOLDER", help="save frequency charts to FOLDER")
-    parser.add_argument("--preview", type=int, default=6, help="lines of text shown after each step")
-    args = parser.parse_args()
-
-    with open(args.ciphertext, encoding="utf-8") as f:
+    # читаем шифротекст из файла
+    with open(CIPHERTEXT_FILE, encoding="utf-8") as f:
         text = f.read().strip()
 
+    # считаем и выводим частоты
     counts = letter_counts(text)
     print_frequency_tables(counts)
-    if args.plot:
-        save_charts(counts, args.plot)
 
-    if args.steps:
-        mapping = run_steps(text, args.steps, args.preview)
-    else:
-        mapping = run_interactive(text, args.preview)
+    # сохраняем графики
+    save_charts(counts, CHARTS_FOLDER)
 
+    # прогоняем шаги из файла
+    mapping = run_steps(text, STEPS_FILE)
+
+    # выводим ключ
     print_key(mapping)
     missing = [c for c in ALPHABET if counts[c] and c not in mapping]
     if missing:
         print(f"\nCipher letters without a guess: {' '.join(missing)}")
+
+    # выводим расшифрованный текст
     print("\nDecrypted text:")
     print_wrapped(full_decrypt(text, mapping))
 
