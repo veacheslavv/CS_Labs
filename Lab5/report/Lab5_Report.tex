@@ -1,0 +1,415 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}  % Latin Modern by default
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{seqsplit}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+
+\captionsetup{labelsep=colon}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\lstlistingname}{Listing}
+
+\definecolor{codebg}{gray}{0.96}
+\definecolor{codeframe}{gray}{0.85}
+\definecolor{codecomment}{rgb}{0.0,0.55,0.0}
+\definecolor{codenumber}{gray}{0.5}
+
+\lstset{
+  language=Mathematica,
+  morecomment=[s]{(*}{*)},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue},
+  commentstyle=\color{codecomment},
+  stringstyle=\color{black},
+  numbers=left,
+  numberstyle=\tiny\color{codenumber},
+  numbersep=6pt,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framerule=0.4pt,
+  showstringspaces=false,
+  breaklines=true,
+  tabsize=4,
+  columns=fullflexible,
+  keepspaces=true,
+  captionpos=b,
+  xleftmargin=1.5em,
+  framexleftmargin=1.5em
+}
+
+\input{lab5_values.tex}
+
+% a long number, broken at any digit
+\newcommand{\bignum}[1]{%
+  \begin{quote}\raggedright\ttfamily\footnotesize\expandafter\seqsplit\expandafter{#1}\end{quote}}
+% a value with its name, size and the full number
+\newcommand{\numval}[3]{\par\smallskip\noindent #1 \hfill {\small(#2 digits, #3 bits)}\bignum}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title page
+\begin{titlepage}
+  \centering
+  \vspace*{0.5cm}
+  {\bfseries Ministerul Educaţiei şi Cercetării al Republicii Moldova\par}
+  \vspace{0.25cm}
+  {\bfseries Universitatea Tehnică a Moldovei\par}
+  \vspace{0.25cm}
+  {\bfseries Facultatea Calculatoare, Informatică şi Microelectronică\par}
+
+  \vspace{4cm}
+  {\LARGE Laboratory work 5:\par}
+  \vspace{0.3cm}
+  {\Large\bfseries Public Key Cryptography\par}
+  \vspace{0.2cm}
+  {\large\bfseries (RSA, ElGamal and the Diffie-Hellman Key Exchange)\par}
+
+  \vspace{3cm}
+  \hspace{4cm}
+  \begin{minipage}{0.5\textwidth}
+    \textbf{Elaborated:}\\
+    st. gr. FAF-243 Morari Veaceslav
+
+    \vspace{0.5cm}
+    \textbf{Verified:}\\
+    asist. univ. Zaica Maia
+  \end{minipage}
+
+  \vfill
+  {\large Chişinău -- 2026\par}
+\end{titlepage}
+
+% ------------------------------------------------------------------ contents
+\tableofcontents
+\newpage
+
+% ------------------------------------------------------------------ 1
+\section{ALGORITHM ANALYSIS}
+
+\subsection{Objective}
+
+Study the public key cryptosystems RSA and ElGamal and the Diffie-Hellman key exchange,
+and apply them with numbers of real size (2048 bits) in the Wolfram Language.
+
+\subsection{Tasks}
+
+\begin{itemize}
+  \item \textbf{Task 2.1.} Generate the keys and encrypt and decrypt the message
+        $m = $ ``Morari Veaceslav'' with the RSA algorithm; the modulus $n$ must have at
+        least 2048 bits.
+  \item \textbf{Task 2.2.} Generate the keys and encrypt and decrypt the same message with
+        the ElGamal algorithm, using the prime $p$ (2048 bits) and the generator $g = 2$
+        given in the assignment.
+  \item \textbf{Task 3.} Perform the Diffie-Hellman key exchange between Alice and Bob,
+        who use the AES algorithm with a 256-bit key. The secret numbers $a$ and $b$ must be
+        chosen randomly according to the requirements of the algorithm, with the same $p$
+        and $g$.
+\end{itemize}
+The message is used in its decimal form, obtained through the hexadecimal ASCII codes of
+its characters. Every step of the algorithms has to be commented.
+
+\subsection{Theoretical Notes}
+
+In \textbf{public key} (asymmetric) cryptography every user has a pair of keys: a public
+key, which is published, and a private key, which is kept secret. Anyone can encrypt a
+message with the public key, but only the owner of the private key can decrypt it. The
+security relies on \textit{one-way functions}: functions that are easy to compute but
+practically impossible to invert without a secret (the \textit{trapdoor}).
+
+\textbf{RSA} (Rivest, Shamir, Adleman, 1977) is based on the difficulty of factoring the
+product of two large primes.
+\begin{enumerate}
+  \item Choose two different large primes $p$ and $q$ and compute $n = pq$.
+  \item Compute Euler's function $\varphi(n) = (p-1)(q-1)$.
+  \item Choose the public exponent $e$, $1 < e < \varphi(n)$, with $\gcd(e, \varphi(n)) = 1$.
+  \item Compute the private exponent $d = e^{-1} \bmod \varphi(n)$, so that
+        $ed \equiv 1 \pmod{\varphi(n)}$.
+  \item The public key is $(e, n)$, the private key is $(d, n)$.
+  \item Encryption: $c = m^e \bmod n$, for $0 \le m < n$. Decryption: $m = c^d \bmod n$.
+\end{enumerate}
+Decryption is correct because $ed = 1 + t\varphi(n)$, and by Euler's theorem
+$c^d = m^{ed} = m \cdot (m^{\varphi(n)})^t \equiv m \pmod n$. Knowing $p$ and $q$, $d$ is easy
+to compute; knowing only $n$, the attacker would have to factor it.
+
+\textbf{ElGamal} (1985) is based on the \textit{discrete logarithm problem}: given $p$, $g$
+and $y = g^x \bmod p$, it is practically impossible to find $x$.
+\begin{enumerate}
+  \item The public parameters are a large prime $p$ and a generator $g$.
+  \item The private key is a random $x$, $1 < x < p - 1$; the public key is
+        $y = g^x \bmod p$.
+  \item Encryption: choose a random session key $k$, $1 < k < p-1$, $\gcd(k, p-1) = 1$, and
+        compute the pair $c_1 = g^k \bmod p$, $c_2 = y^k m \bmod p$.
+  \item Decryption: $m = c_2 \cdot (c_1^x)^{-1} \bmod p$.
+\end{enumerate}
+Decryption is correct because $c_1^x = g^{kx} = y^k \pmod p$, so dividing $c_2$ by it leaves
+$m$. Because $k$ is new for every message, the same plaintext gives a different ciphertext
+each time (ElGamal is a \textit{probabilistic} cipher), and the ciphertext is twice as long
+as the message.
+
+\textbf{The Diffie-Hellman key exchange} (1976) lets two parties agree on a shared secret
+over an open channel. Alice and Bob agree on $p$ and $g$; Alice chooses a secret $a$ and
+sends $A = g^a \bmod p$, Bob chooses a secret $b$ and sends $B = g^b \bmod p$. Then both
+compute the same value
+\[
+K = B^a \bmod p = A^b \bmod p = g^{ab} \bmod p.
+\]
+An eavesdropper sees $p$, $g$, $A$ and $B$, but to obtain $K$ would have to solve a discrete
+logarithm. The exchange by itself does not authenticate the parties, so it is vulnerable to
+a man-in-the-middle attack; in practice the public values are signed.
+
+% ------------------------------------------------------------------ 2
+\section{Introduction}
+
+Symmetric ciphers such as DES and AES are fast, but the two parties must share the secret
+key in advance. Public key cryptography solves this problem. In practice the two kinds are
+combined: an asymmetric algorithm (RSA or Diffie-Hellman) is used to establish or transport
+a key, and the data itself is encrypted with a symmetric cipher such as AES. Task 3 of this
+work is exactly such a combination.
+
+\subsection{Tools}
+
+The assignment asks to use \href{https://www.wolframalpha.com}{wolframalpha.com} or
+Wolfram Mathematica. Since the numbers have about 617 decimal digits, which is too long for
+the input field of Wolfram|Alpha, all the steps are written as Wolfram Language commands for
+Mathematica (or a free notebook in the Wolfram Cloud). The complete script is
+\texttt{lab5.wl}. The random numbers were generated once with the commands shown in the
+comments (\texttt{RandomPrime}, \texttt{RandomInteger}) and are written explicitly in the
+script, so that every result in this report can be reproduced exactly.
+
+All the results were also checked with an independent Python program,
+\texttt{public\_key\_crypto.py}, which implements the same algorithms (including a
+Miller--Rabin primality test) and stores the random values in \texttt{lab5\_values.json}.
+
+\subsection{Representation of the Message}
+
+Each character of the message is replaced by its ASCII code written with two hexadecimal
+digits (Table~\ref{tab:ascii}); the hexadecimal digits are concatenated and the resulting
+number is converted to decimal.
+
+\begin{table}[H]
+  \centering
+  \caption{ASCII codes of the message ``Morari Veaceslav''.}
+  \label{tab:ascii}
+  \setlength{\tabcolsep}{3.5pt}
+  \small
+  \begin{tabular}{l*{16}{c}}
+    \toprule
+    Character & M & o & r & a & r & i & \textvisiblespace & V & e & a & c & e & s & l & a & v \\
+    Decimal & 77 & 111 & 114 & 97 & 114 & 105 & 32 & 86 & 101 & 97 & 99 & 101 & 115 & 108 & 97 & 118 \\
+    Hex & 4D & 6F & 72 & 61 & 72 & 69 & 20 & 56 & 65 & 61 & 63 & 65 & 73 & 6C & 61 & 76 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{lstlisting}[caption={Conversion of the message to a number}]
+msg = "Morari Veaceslav";
+mHex = StringJoin[IntegerString[ToCharacterCode[msg], 16, 2]]
+m = FromDigits[mHex, 16]
+\end{lstlisting}
+
+\noindent The result is
+\begin{align*}
+  m_{16} &= \texttt{\msgHex}, \\
+  m_{10} &= \texttt{\msgDec}.
+\end{align*}
+The number has 39 digits (127 bits), so it is smaller than both moduli of 2048 bits and can
+be encrypted as a single block. The reverse conversion, used after decryption, is
+\texttt{FromCharacterCode[IntegerDigits[m, 256]]}.
+
+% ------------------------------------------------------------------ 3
+\section{IMPLEMENTATION}
+
+\subsection{Task 2.1: RSA}
+
+\paragraph{Step 1. Two random primes.} For $n$ to have exactly 2048 bits, $p$ and $q$ are
+chosen with 1024 bits each and at least $1.5 \cdot 2^{1023} = 3 \cdot 2^{1022}$; then
+$n \ge 2.25 \cdot 2^{2046} > 2^{2047}$.
+
+\begin{lstlisting}[caption={RSA, step 1}]
+p = RandomPrime[{3*2^1022, 2^1024 - 1}];
+q = RandomPrime[{3*2^1022, 2^1024 - 1}];
+{PrimeQ[p], PrimeQ[q], p != q, BitLength[p], BitLength[q]}   (* {True, True, True, 1024, 1024} *)
+\end{lstlisting}
+
+\numval{$p =$}{\rsaPDigits}{\rsaPBits}{\rsaP}
+\numval{$q =$}{\rsaQDigits}{\rsaQBits}{\rsaQ}
+
+\paragraph{Step 2. The modulus} \texttt{n = p q}, \texttt{BitLength[n]} $= 2048$:
+\numval{$n = pq =$}{\rsaNDigits}{\rsaNBits}{\rsaN}
+
+\paragraph{Step 3. Euler's function} \texttt{phi = (p - 1) (q - 1)}. Since $p$ and $q$ are
+prime, $\varphi(n)$ is the number of integers from 1 to $n$ that are coprime with $n$:
+\numval{$\varphi(n) =$}{\rsaPhiDigits}{\rsaPhiBits}{\rsaPhi}
+
+\paragraph{Step 4. The public exponent.} The standard value $e = 65537 = 2^{16} + 1$ is
+used: it is prime, and its binary form has only two ones, so encryption is fast. The
+condition \texttt{GCD[e, phi]} $= 1$ holds, so $e$ has an inverse modulo $\varphi(n)$.
+
+\paragraph{Step 5. The private exponent} \texttt{d = PowerMod[e, -1, phi]}, the inverse of
+$e$ modulo $\varphi(n)$, computed with the extended Euclidean algorithm. The check
+\texttt{Mod[e d, phi]} gives 1.
+\numval{$d =$}{\rsaDDigits}{\rsaDBits}{\rsaD}
+The public key is $(e, n)$; the private key is $(d, n)$, and $p$, $q$, $\varphi(n)$ must also
+be kept secret.
+
+\paragraph{Step 6. Encryption.} The condition $m < n$ holds, so
+\texttt{c = PowerMod[m, e, n]}:
+\numval{$c = m^e \bmod n =$}{\rsaCDigits}{\rsaCBits}{\rsaC}
+
+\paragraph{Step 7. Decryption.} \texttt{mRSA = PowerMod[c, d, n]} returns
+\begin{center}
+  $m' = c^d \bmod n = $ \texttt{\msgDec} $= m$,
+\end{center}
+and \texttt{FromCharacterCode[IntegerDigits[mRSA, 256]]} gives back the text
+``Morari Veaceslav''.
+
+% \begin{figure}[H]
+%   \centering
+%   \includegraphics[width=\textwidth]{../screenshots/wolfram_rsa.png}
+%   \caption{RSA in Wolfram Mathematica.}
+% \end{figure}
+
+\subsection{Task 2.2: ElGamal}
+
+\paragraph{Step 0. The parameters.} The prime $p$ from the assignment has 2048 bits.
+\texttt{PrimeQ[(p - 1)/2]} also returns \texttt{True}, so $p = 2q' + 1$ is a \textit{safe
+prime} (it is the group \texttt{ffdhe2048} of RFC 7919). Since $p \equiv 7 \pmod 8$, the
+generator $g = 2$ is a quadratic residue and generates the subgroup of prime order
+$q' = (p-1)/2$, so the discrete logarithm has no small subgroups to be attacked through.
+\numval{$p =$}{617}{2048}{\elgP}
+
+\paragraph{Step 1. The private key} \texttt{x = RandomInteger[\{2, p - 2\}]}, a random number
+with $1 < x < p - 1$:
+\numval{$x =$}{\elgXDigits}{\elgXBits}{\elgX}
+
+\paragraph{Step 2. The public key} \texttt{y = PowerMod[g, x, p]}. The public key is
+$(p, g, y)$:
+\numval{$y = g^x \bmod p =$}{\elgYDigits}{\elgYBits}{\elgY}
+
+\paragraph{Step 3. The session key.} A random $k$ with $1 < k < p-1$ and
+\texttt{GCD[k, p - 1]} $= 1$; since $p - 1 = 2q'$, this only means that $k$ is odd and not a
+multiple of $q'$. The value of $k$ must be new for every message and must stay secret:
+\numval{$k =$}{\elgKDigits}{\elgKBits}{\elgK}
+
+\paragraph{Step 4. Encryption.} Since $m < p$, the cryptogram is the pair
+\texttt{c1 = PowerMod[g, k, p]}, \texttt{c2 = Mod[PowerMod[y, k, p] m, p]}:
+\numval{$c_1 = g^k \bmod p =$}{\elgCaDigits}{\elgCaBits}{\elgCa}
+\numval{$c_2 = y^k m \bmod p =$}{\elgCbDigits}{\elgCbBits}{\elgCb}
+
+\paragraph{Step 5. Decryption.} The receiver computes the shared value
+\texttt{s = PowerMod[c1, x, p]} $= g^{kx} = y^k$ and divides $c_2$ by it:
+\texttt{Mod[c2 PowerMod[s, -1, p], p]} returns $\texttt{\msgDec} = m$, that is
+``Morari Veaceslav''. The inverse can also be avoided: by Fermat's theorem
+$m = c_2 \cdot c_1^{\,p-1-x} \bmod p$, which gives the same result.
+
+% \begin{figure}[H]
+%   \centering
+%   \includegraphics[width=\textwidth]{../screenshots/wolfram_elgamal.png}
+%   \caption{ElGamal in Wolfram Mathematica.}
+% \end{figure}
+
+\subsection{Task 3: The Diffie-Hellman Key Exchange}
+
+Alice and Bob use the same public parameters $p$ and $g = 2$ as in Task 2.2.
+
+\paragraph{Step 1. The secret numbers.} Each party chooses a random secret number with
+$1 < a, b < p - 1$: \texttt{a = RandomInteger[\{2, p - 2\}]},
+\texttt{b = RandomInteger[\{2, p - 2\}]}. The values 0, 1 and $p-1$ are excluded because they
+would give the public values $1$, $g$ or $\pm 1$, which reveal the secret. The secrets are
+taken from the whole range, about 2048 bits, which is far more than the minimum of 225 bits
+recommended by RFC 7919 for this group. They are never sent over the channel.
+\numval{$a =$}{\dhADigits}{\dhABits}{\dhA}
+\numval{$b =$}{\dhBDigits}{\dhBBits}{\dhB}
+
+\paragraph{Step 2. The public values.} Alice sends Bob \texttt{yA = PowerMod[g, a, p]},
+Bob sends Alice \texttt{yB = PowerMod[g, b, p]}:
+\numval{$A = g^a \bmod p =$}{\dhYADigits}{\dhYABits}{\dhYA}
+\numval{$B = g^b \bmod p =$}{\dhYBDigits}{\dhYBBits}{\dhYB}
+
+\paragraph{Step 3. The shared secret.} Alice computes \texttt{kAlice = PowerMod[yB, a, p]},
+Bob computes \texttt{kBob = PowerMod[yA, b, p]}, and \texttt{kAlice == kBob} returns
+\texttt{True}:
+\numval{$K = B^a \bmod p = A^b \bmod p =$}{\dhKDigits}{\dhKBits}{\dhK}
+
+\paragraph{Step 4. The AES-256 key.} $K$ has 2048 bits, while AES-256 needs a key of exactly
+256 bits. $K$ is not a uniformly random bit string (it is an element of the group), so it
+is not used directly; instead a key derivation function is applied. Both parties take the
+256-byte big-endian representation of $K$ and hash it with SHA-256:
+\begin{lstlisting}[caption={Derivation of the AES-256 key}]
+aesKey = Hash[ByteArray[IntegerDigits[kAlice, 256, 256]], "SHA256", "HexString"]
+StringLength[aesKey] * 4                      (* 256 bits *)
+\end{lstlisting}
+\begin{center}
+  AES-256 key $=$ \texttt{\aesKey}
+\end{center}
+Alice and Bob now hold the same 256-bit key and can encrypt their messages with AES, although
+the key itself was never transmitted.
+
+% \begin{figure}[H]
+%   \centering
+%   \includegraphics[width=\textwidth]{../screenshots/wolfram_diffie_hellman.png}
+%   \caption{Diffie-Hellman in Wolfram Mathematica.}
+% \end{figure}
+
+\subsection{Verification with Python}
+
+Figure~\ref{fig:python} shows the output of \texttt{public\_key\_crypto.py}, which repeats all
+the steps with the same values (long numbers are shortened to their first and last 20
+digits). Both ciphers return the original message and Alice and Bob obtain the same secret
+and the same AES key. The unit tests (\texttt{test\_public\_key\_crypto.py}) also check the
+algorithms on small textbook examples (for example RSA with $p = 61$, $q = 53$, $e = 17$ gives
+$d = 2753$ and encrypts $65$ as $2790$), the primality test on a Carmichael number, and all
+the values of this report. All 9 tests pass.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{../screenshots/fig1_python_verification.png}
+  \caption{Verification of all three tasks with the Python program.}
+  \label{fig:python}
+\end{figure}
+
+% ------------------------------------------------------------------ 4
+\section{CONCLUSION}
+
+Within this laboratory work, keys of real size were generated and used: the message
+``Morari Veaceslav'' was encrypted and decrypted with RSA (a 2048-bit modulus) and with
+ElGamal (the 2048-bit safe prime from the assignment), and Alice and Bob established a
+common 256-bit AES key with the Diffie-Hellman exchange. In every case the decryption
+returned the original message and both parties obtained the same secret.
+
+\textbf{The operations are simple, the security comes from the size of the numbers.} All
+three algorithms need only modular exponentiation, modular inverses and random primes, which
+Wolfram computes instantly even for 600-digit numbers. Inverting them, however, requires
+factoring a 2048-bit $n$ or computing a discrete logarithm modulo a 2048-bit $p$, which is
+out of reach for current computers.
+
+\textbf{The two ciphers behave differently.} RSA is deterministic: the same message and key
+always give the same cryptogram, so in practice a random padding (OAEP) is added. ElGamal is
+probabilistic thanks to the session key $k$, but its cryptogram is twice as long, and reusing
+$k$ for two messages would reveal the relation between them.
+
+\textbf{Diffie-Hellman only agrees on a key.} It does not encrypt by itself and does not
+authenticate the parties, so it must be combined with signatures against a
+man-in-the-middle attack. Also, a 2048-bit group provides about 112 bits of security, less
+than the 256 bits of AES-256; to match AES-256 completely, a much larger group (about 15360
+bits) or elliptic curves would be needed.
+
+In conclusion, during this work I learned how to generate keys for RSA and ElGamal, how to
+represent a text message as a number, how the Diffie-Hellman exchange produces a shared key
+for a symmetric cipher, and how to perform these computations in the Wolfram Language.
+
+\section{SOURCE CODE}
+
+The Wolfram script and the Python verification program are available on GitHub:
+\url{https://github.com/veacheslavv/CS_Labs/tree/main/Lab5}
+
+\end{document}
