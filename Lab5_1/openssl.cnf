@@ -1,0 +1,43 @@
+[ca]
+default_ca = local_ca
+
+[local_ca]
+database = index.txt
+new_certs_dir = newcerts
+serial = serial
+crlnumber = crlnumber
+certificate = ca.crt
+private_key = ca.key
+default_md = sha256
+default_days = 365
+default_crl_days = 30
+policy = user_policy
+unique_subject = no
+copy_extensions = none
+
+[user_policy]
+countryName = optional
+organizationName = optional
+commonName = supplied
+
+[req]
+distinguished_name = root_subject
+prompt = no
+default_md = sha256
+
+[root_subject]
+C = MD
+O = TUM Lab PKI
+CN = TUM Lab Root CA
+
+[v3_ca]
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+basicConstraints = critical, CA:true, pathlen:0
+keyUsage = critical, keyCertSign, cRLSign
+
+[usr_cert]
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature

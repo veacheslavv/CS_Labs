@@ -11,5 +11,6 @@
 | 3 | Polyalphabetic ciphers (the Vigenère cipher, task 3.2) | [Lab3](Lab3) |
 | 4 | Block ciphers. DES: the 16 round keys (task 2.5) | [Lab4](Lab4) |
 | 5 | Public key cryptography (RSA, ElGamal, Diffie-Hellman) | [Lab5](Lab5) |
+| 5.1 | Public key infrastructure and digital signatures (OpenSSL) | [Lab5_1](Lab5_1) |
 
 Each lab folder contains the source code, tests, screenshots and the report (`report/`).

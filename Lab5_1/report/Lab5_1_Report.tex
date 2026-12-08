@@ -1,0 +1,176 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+
+\definecolor{codebg}{gray}{0.96}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \centering
+  \vspace*{0.5cm}
+  {\bfseries Ministerul Educaţiei şi Cercetării al Republicii Moldova\par}
+  \vspace{0.25cm}
+  {\bfseries Universitatea Tehnică a Moldovei\par}
+  \vspace{0.25cm}
+  {\bfseries Facultatea Calculatoare, Informatică şi Microelectronică\par}
+
+  \vspace{4cm}
+  {\LARGE Laboratory Work No.~5.1\par}
+  \vspace{0.35cm}
+  {\Large\bfseries Public Key Infrastructure\par}
+  {\Large\bfseries and Digital Signatures\par}
+  \vspace{0.3cm}
+  {\large Cryptography and Security\par}
+
+  \vspace{2.7cm}
+  \hspace{4cm}
+  \begin{minipage}{0.5\textwidth}
+    \textbf{Elaborated by}\\
+    st. gr. FAF-243 Morari Veaceslav
+
+    \vspace{0.5cm}
+    \textbf{Verified by}\\
+    asist. univ. Zaica Maia
+  \end{minipage}
+
+  \vfill
+  {\large Chişinău -- 2026\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\tableofcontents
+
+\section{Objective and Requirements}
+
+The assignment asks for an internal public key infrastructure (PKI) built with OpenSSL.
+The root certificate authority (CA) generates a 4096-bit RSA key and a self-signed
+certificate valid for 3650 days. The CA issues certificates valid for 365 days using
+2048-bit RSA user keys. A user signs a file, and a verifier uses the signer's certificate
+to check the signature. The CA can revoke a certificate and publish a certificate
+revocation list (CRL).
+
+The assignment describes the 365-day period as key validity. The implementation puts
+this period in the X.509 certificate, which carries the validity interval and binds
+the user's identity to a public key. It uses RSA with SHA-256 for document signatures,
+following the assignment's RSA requirement.
+
+\section{Algorithm Analysis}
+
+The root CA certificate acts as the trust anchor for this lab. Its private key signs
+user certificates and CRLs. Each user's certificate contains a public key and is
+issued from a certificate signing request (CSR) signed with the user's private key.
+The CA database records certificate serial numbers, expiration and revocation.
+
+For a document \(m\), OpenSSL computes the digest \(h=\mathrm{SHA}\text{-}256(m)\) and
+uses RSA with PKCS\#1 v1.5 signature padding to sign it. The resulting binary signature
+is stored in a separate file. During verification, OpenSSL recomputes the digest of
+the supplied bytes and checks the signature with the public key extracted from the
+selected certificate. The CA certificate and CRL are checked first, so a revoked
+certificate stops verification before the document signature is processed.
+
+\clearpage
+\section{Implementation}
+
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\textbf{Operation} & \textbf{OpenSSL commands and stored data} \\
+\midrule
+Initialize the CA & \texttt{genpkey} generates the root key. \texttt{req -x509}
+creates the self-signed root certificate. \texttt{ca -gencrl} creates the first CRL. \\
+Issue a certificate & \texttt{genpkey} creates the user key. \texttt{req} builds a CSR.
+\texttt{ca} issues the X.509 certificate and records its serial number. \\
+Sign a file & \texttt{dgst -sha256 -sign} writes the detached signature with
+the user's private key after the signer certificate passes the trust check. \\
+Verify a file & \texttt{verify -crl\_check} checks the chain, validity and revocation.
+\texttt{x509 -pubkey} extracts the key, and \texttt{dgst -sha256 -verify} checks the signature. \\
+Revoke a certificate & \texttt{ca -revoke} updates the database and \texttt{ca -gencrl}
+publishes a CRL containing the revoked serial. The CRL is valid for 30 days. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Certificate extensions}
+
+The root certificate has \texttt{CA:TRUE}, a path length constraint of zero, and
+key usages for certificate and CRL signing. The issued user certificate has
+\texttt{CA:FALSE} and the \texttt{digitalSignature} key usage. OpenSSL generates the
+extension values using the bundled \texttt{openssl.cnf}.
+
+\subsection{Running the program}
+
+\texttt{pki.py} calls OpenSSL from Python. It provides a menu, subcommands and an optional
+verbose mode for inspecting the commands executed. The persistent \texttt{pki/}
+directory holds the CA database, certificate archive, CRL and user material. The
+demonstration uses a temporary directory and can be repeated from the same checkout.
+
+\begin{lstlisting}
+python pki.py
+python pki.py demo
+python pki.py --verbose demo
+python -m unittest -v
+\end{lstlisting}
+
+The integration tests read the generated certificates to confirm the RSA key sizes
+and both validity periods. They also check all four verification outcomes, exercise
+CRL renewal, and verify that certificate publication can resume from the CA archive.
+
+\clearpage
+\section{Results}
+
+For the run shown in Figure~\ref{fig:demo}, the CA issued serial \texttt{1000} to Alice
+and serial \texttt{1001} to Bob. Alice signed the sample document once. The following
+checks reused that signature.
+
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\textbf{Input} & \textbf{Observed result} \\
+\midrule
+Original file, Alice's certificate & The certificate and signature passed verification. \\
+Changed file, Alice's certificate & The certificate passed. The changed bytes caused the signature check to fail. \\
+Original file, Bob's certificate & The certificate passed. Bob's public key failed the signature check. \\
+Original file, revoked Alice certificate & OpenSSL rejected serial \texttt{1000} with error 23 (certificate revoked). \\
+\bottomrule
+\end{tabularx}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\linewidth]{../screenshots/fig1_pki_demo.png}
+  \caption{Console output from the OpenSSL PKI demonstration.}
+  \label{fig:demo}
+\end{figure}
+
+\section{Conclusion}
+
+The local CA issued and revoked RSA user certificates and published a CRL. The verification
+run confirmed the signature on the original file under Alice's certificate, detected changes
+to the file, rejected Bob's public key and blocked trust in Alice's certificate after revocation.
+
+{\small
+\href{https://docs.openssl.org/3.2/man1/openssl-ca/}{OpenSSL CA documentation}\quad
+\href{https://docs.openssl.org/3.2/man1/openssl-verify/}{Certificate verification}\quad
+\href{https://docs.openssl.org/3.2/man1/openssl-dgst/}{File signatures}\par
+}
+
+\end{document}
